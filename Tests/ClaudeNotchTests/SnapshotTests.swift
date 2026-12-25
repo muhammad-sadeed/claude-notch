@@ -60,7 +60,9 @@ func snapshots() throws {
 
         let size = CGSize(width: 500, height: height)
         let view = ZStack(alignment: .top) {
-            Color(hex: 0x7F7F7F)
+            LinearGradient(
+                colors: [Color(hex: 0xE9B08F), Color(hex: 0x8C7BA8)], startPoint: .topLeading,
+                endPoint: .bottomTrailing)
             NotchView(store: store, model: model)
             // stands in for the camera housing so anything underneath it is obvious
             if camera { Color(hex: 0x3A1010).opacity(0.85).frame(width: 185, height: 32) }
@@ -90,7 +92,7 @@ func snapshots() throws {
     try shoot("2-full-needs-you", sessions: four, usage: usage(100, 100), full: true)
     try shoot("8-camera-full", sessions: four, usage: usage(95, 78), camera: true, full: true)
     try shoot(
-        "5-open", sessions: four, usage: usage(43, 18), alerts: recent, hovered: true, height: 540)
+        "5-open", sessions: four, usage: usage(43, 18), alerts: recent, hovered: true, height: 420)
     try shoot("6-open-empty", hovered: true, height: 260)
     try shoot(
         "7-open-hot-long",
@@ -129,6 +131,29 @@ func clawdSheet() throws {
     let image = try #require(ImageRenderer(content: sheet).cgImage)
     let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
     try png.write(to: URL(fileURLWithPath: snapshotDir!).appendingPathComponent("9-clawd.png"))
+}
+
+/// The README's animation: working, needs you, done and idle side by side.
+@MainActor @Test(.enabled(if: snapshotDir != nil))
+func clawdGIF() throws {
+    let ticks = 5 * ClawdPose.routine
+    let url = URL(fileURLWithPath: snapshotDir!).appendingPathComponent("clawd.gif")
+    let gif = try #require(CGImageDestinationCreateWithURL(url as CFURL, "com.compuserve.gif" as CFString, ticks, nil))
+    CGImageDestinationSetProperties(gif, ["{GIF}": ["LoopCount": 0]] as CFDictionary)
+    for tick in 0..<ticks {
+        let frame = HStack(spacing: 40) {
+            ForEach([Clawd.Mood.working, .needsYou, .done, .idle], id: \.self) { mood in
+                ClawdShape(pose: .at(tick, mood))
+                    .fill(Theme.orange, style: FillStyle(eoFill: true))
+                    .frame(width: 120, height: 72)
+            }
+        }
+        .padding(24)
+        .background(.black)
+        let image = try #require(ImageRenderer(content: frame).cgImage)
+        CGImageDestinationAddImage(gif, image, ["{GIF}": ["DelayTime": ClawdPose.frame]] as CFDictionary)
+    }
+    #expect(CGImageDestinationFinalize(gif))
 }
 
 @Test func clawdNeverLeavesHisCanvas() {
