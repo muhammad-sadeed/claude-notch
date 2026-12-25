@@ -57,9 +57,8 @@ struct ClawdPose: Equatable {
 
 /// Fill with even-odd: the eyes are holes.
 struct ClawdShape: Shape {
-    /// The figure plus room to jump, step sideways, snore and wear a hat.
-    static let grid = CGSize(width: 20, height: 15)
-    static let headroom: CGFloat = 5, hatRoom: CGFloat = 3
+    /// The figure plus room to jump, step sideways and snore.
+    static let grid = CGSize(width: 20, height: 12)
     let pose: ClawdPose
 
     func path(in r: CGRect) -> Path {
@@ -85,40 +84,14 @@ struct ClawdShape: Shape {
             }
         }
         var p = Path()
-        p.addRects(pixels.map(place))
-        if let snore = pose.snore {
-            let y = CGFloat(snore) + Self.hatRoom
+        p.addRects(pixels.map { $0.offsetBy(dx: CGFloat(1 + pose.shift), dy: CGFloat(2 - pose.lift)) })
+        if let y = pose.snore {
             p.addRects([
                 CGRect(x: 16, y: y, width: 4, height: 1), CGRect(x: 18, y: y + 1, width: 1, height: 1),
                 CGRect(x: 17, y: y + 2, width: 1, height: 1), CGRect(x: 16, y: y + 3, width: 4, height: 1),
             ])
         }
-        return scale(p, to: r)
-    }
-
-    /// Santa hat, drawn over the figure. It flops the other way when he steps right.
-    func hat(in r: CGRect) -> (red: Path, white: Path) {
-        func part(_ pixels: [CGRect]) -> Path {
-            var p = Path()
-            p.addRects(pixels.map { pose.shift > 0 ? CGRect(x: 16 - $0.maxX, y: $0.minY, width: $0.width, height: $0.height) : $0 }
-                .map(place))
-            return scale(p, to: r)
-        }
-        return (
-            part([
-                CGRect(x: 3, y: -1, width: 10, height: 1), CGRect(x: 4, y: -2, width: 8, height: 1),
-                CGRect(x: 6, y: -3, width: 7, height: 1),
-            ]),
-            part([CGRect(x: 1, y: 0, width: 14, height: 1), CGRect(x: 13, y: -3, width: 2, height: 2)])
-        )
-    }
-
-    private func place(_ pixel: CGRect) -> CGRect {
-        pixel.offsetBy(dx: CGFloat(1 + pose.shift), dy: Self.headroom - CGFloat(pose.lift))
-    }
-
-    private func scale(_ p: Path, to r: CGRect) -> Path {
-        p.applying(
+        return p.applying(
             CGAffineTransform(translationX: r.minX, y: r.minY)
                 .scaledBy(x: r.width / Self.grid.width, y: r.height / Self.grid.height))
     }
@@ -155,7 +128,7 @@ struct Clawd: View {
         ClawdLayer(mood: mood, still: reduceMotion)
             .frame(width: ClawdShape.grid.width * Self.pixel, height: ClawdShape.grid.height * Self.pixel)
             // the spare room around him overflows, so he lines up as if he were 16x10
-            .padding(EdgeInsets(top: -ClawdShape.headroom, leading: -1, bottom: 0, trailing: -3) * Self.pixel)
+            .padding(EdgeInsets(top: -2, leading: -1, bottom: 0, trailing: -3) * Self.pixel)
             .accessibilityElement()
             .accessibilityLabel(label)
     }
@@ -169,9 +142,7 @@ struct Clawd: View {
         }
     }
 
-    static var isDecember: Bool { Calendar(identifier: .gregorian).component(.month, from: .now) == 12 }
-
-    static func bitmap(_ pose: ClawdPose, hat: Bool = isDecember) -> CGImage? {
+    static func bitmap(_ pose: ClawdPose) -> CGImage? {
         let scale = pixel * 2  // Retina
         let size = CGSize(width: ClawdShape.grid.width * scale, height: ClawdShape.grid.height * scale)
         guard let context = CGContext(
@@ -180,26 +151,16 @@ struct Clawd: View {
         else { return nil }
         context.translateBy(x: 0, y: size.height)
         context.scaleBy(x: 1, y: -1)
-        let shape = ClawdShape(pose: pose), canvas = CGRect(origin: .zero, size: size)
-        func fill(_ path: Path, _ color: Color) {
-            context.addPath(path.cgPath)
-            context.setFillColor(NSColor(color).cgColor)
-            context.fillPath(using: .evenOdd)
-        }
-        fill(shape.path(in: canvas), Theme.orange)
-        if hat {
-            fill(shape.hat(in: canvas).red, Theme.santa)
-            fill(shape.hat(in: canvas).white, Theme.text)
-        }
+        context.addPath(ClawdShape(pose: pose).path(in: CGRect(origin: .zero, size: size)).cgPath)
+        context.setFillColor(NSColor(Theme.orange).cgColor)
+        context.fillPath(using: .evenOdd)
         return context.makeImage()
     }
 
     static func menuBarIcon(_ pose: ClawdPose) -> NSImage? {
-        // the snoring room on the right and any unused hat room are cut off, which keeps him centred
-        // even with the hat, one row goes: macOS shrinks icons taller than 22 pt, which blurs the pixels
-        let top = (isDecember ? 1 : ClawdShape.hatRoom) * pixel
-        let size = CGSize(width: 18 * pixel, height: ClawdShape.grid.height * pixel - top)
-        let crop = CGRect(x: 0, y: top * 2, width: size.width * 2, height: size.height * 2)
+        // the snoring room on the right is cut off, which keeps him centred
+        let size = CGSize(width: 18 * pixel, height: ClawdShape.grid.height * pixel)
+        let crop = CGRect(x: 0, y: 0, width: size.width * 2, height: size.height * 2)
         guard let bitmap = bitmap(pose)?.cropping(to: crop) else { return nil }
         let image = NSImage(cgImage: bitmap, size: size)
         image.accessibilityDescription = "Claude Notch"

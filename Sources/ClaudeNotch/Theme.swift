@@ -9,7 +9,6 @@ enum Theme {
     // HeyClicky's #6B736F lightened: the original is under 4.5:1 on black.
     static let muted = Color(hex: 0x858D89)
     static let orange = Color(hex: 0xD77757)  // Clawd's own colour
-    static let santa = Color(hex: 0xD42A2A)
     static let warning = Color(hex: 0xFFB224)
     static let danger = Color(hex: 0xE5484D)
 
