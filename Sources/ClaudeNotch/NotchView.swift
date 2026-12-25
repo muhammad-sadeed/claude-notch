@@ -7,6 +7,11 @@ struct NotchMetrics: Equatable {
     var hasCamera: Bool { notchWidth > 0 }
 }
 
+/// The raw value is the key of its on/off setting.
+enum Chime: String {
+    case needsYou = "sound", done = "doneSound"
+}
+
 @MainActor final class NotchModel: ObservableObject {
     static let panelSize = CGSize(width: 480, height: 520)
 
@@ -19,8 +24,8 @@ struct NotchMetrics: Equatable {
     /// Visible shape plus the gap above it, for click-through and hover testing.
     @Published var shapeSize = CGSize.zero
 
-    /// Called when a session starts waiting, in either style and even while open.
-    var chime: () -> Void = {}
+    /// Called when a session starts waiting or finishes, in either style and even while open.
+    var chime: (Chime) -> Void = { _ in }
 
     private var closeTask: Task<Void, Never>?
     private var flashTask: Task<Void, Never>?
@@ -34,7 +39,11 @@ struct NotchMetrics: Equatable {
     private func received(_ alerts: [Alert]) {
         let new = alerts.filter { !seen.contains($0.id) }
         let fresh = new.first
-        if new.contains(where: { if case .needsYou = $0.kind { true } else { false } }) { chime() }
+        if new.contains(where: { if case .needsYou = $0.kind { true } else { false } }) {
+            chime(.needsYou)
+        } else if new.contains(where: { $0.kind == .done }) {
+            chime(.done)
+        }
         seen.formUnion(alerts.map(\.id))
         // answered or dismissed before the flash ended
         if let flash, !alerts.contains(flash) { self.flash = nil }

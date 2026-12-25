@@ -7,7 +7,7 @@ Works on Macs without a hardware notch too.
 - When a session finishes or needs you, the pill grows into a full notch for a few
   seconds to say so, then shrinks back.
 - Its outline turns amber while any session is waiting for you, and a soft sound plays
-  when one starts waiting.
+  when one starts waiting. A quieter one plays when a session finishes.
 - It also opens briefly when a limit reaches 75% or 90%, and when that limit resets.
 - **Click a session** to jump to its Terminal tab. A background session with no tab open
   gets a new one. macOS asks once for permission to control Terminal. In other terminal
@@ -16,8 +16,8 @@ Works on Macs without a hardware notch too.
 - Clawd sits in the menu bar while the app runs. He acts out what your
   sessions are doing. Click him to switch between
   the pill and a full black notch (Clawd, a session
-  count or in amber how many need you, and both limits), to turn the sound
-  off, to start at login, or to quit.
+  count or in amber how many need you, and both limits), to turn either
+  sound off, to start at login, or to quit.
 
 ## Build
 

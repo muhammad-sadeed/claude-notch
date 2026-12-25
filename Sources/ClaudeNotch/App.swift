@@ -14,6 +14,8 @@ import ServiceManagement
 
     private let soundItem = NSMenuItem(
         title: "Sound When Claude Needs You", action: #selector(toggleSound), keyEquivalent: "")
+    private let doneSoundItem = NSMenuItem(
+        title: "Sound When Claude Is Done", action: #selector(toggleSound), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Start at Login", action: #selector(toggleLogin), keyEquivalent: "")
 
     static func main() {
@@ -25,8 +27,8 @@ import ServiceManagement
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        UserDefaults.standard.register(defaults: ["sound": true])
-        model.chime = { [weak self] in self?.playChime() }
+        UserDefaults.standard.register(defaults: [Chime.needsYou.rawValue: true, Chime.done.rawValue: true])
+        model.chime = { [weak self] in self?.play($0) }
         model.fullNotch = UserDefaults.standard.bool(forKey: "fullNotch")
         model.follow(store)
         panel = NotchPanel(store: store, model: model)
@@ -41,8 +43,10 @@ import ServiceManagement
         }
         markStyle()
         menu.addItem(.separator())
-        soundItem.target = self
-        menu.addItem(soundItem)
+        for item in [soundItem, doneSoundItem] {
+            item.target = self
+            menu.addItem(item)
+        }
         loginItem.target = self
         menu.addItem(loginItem)
         menu.delegate = self
@@ -87,18 +91,22 @@ import ServiceManagement
 
     // read each time: it can also be changed in System Settings
     func menuNeedsUpdate(_ menu: NSMenu) {
-        soundItem.state = UserDefaults.standard.bool(forKey: "sound") ? .on : .off
+        soundItem.state = isOn(.needsYou) ? .on : .off
+        doneSoundItem.state = isOn(.done) ? .on : .off
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
     }
 
-    @objc private func toggleSound() {
-        UserDefaults.standard.set(!UserDefaults.standard.bool(forKey: "sound"), forKey: "sound")
-        playChime()  // a preview when turned on, silent when turned off
+    private func isOn(_ chime: Chime) -> Bool { UserDefaults.standard.bool(forKey: chime.rawValue) }
+
+    @objc private func toggleSound(_ sender: NSMenuItem) {
+        let chime = sender === soundItem ? Chime.needsYou : .done
+        UserDefaults.standard.set(!isOn(chime), forKey: chime.rawValue)
+        play(chime)  // a preview when turned on, silent when turned off
     }
 
-    private func playChime() {
-        guard UserDefaults.standard.bool(forKey: "sound"), let sound = NSSound(named: "Glass") else { return }
-        sound.volume = 0.4
+    private func play(_ chime: Chime) {
+        guard isOn(chime), let sound = NSSound(named: chime == .needsYou ? "Glass" : "Pop") else { return }
+        sound.volume = chime == .needsYou ? 0.4 : 0.25
         sound.stop()  // play() does nothing while the last one still rings
         sound.play()
     }

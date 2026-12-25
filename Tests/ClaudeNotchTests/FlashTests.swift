@@ -8,14 +8,14 @@ import Testing
     }
     let store = Store()
     let model = NotchModel()
-    var chimes = 0
-    model.chime = { chimes += 1 }
+    var chimes: [Chime] = []
+    model.chime = { chimes.append($0) }
     model.follow(store)
 
     let waiting = alert(.needsYou("permission prompt"))
     store.alerts = [waiting]
     #expect(model.flash == waiting)
-    #expect(chimes == 1)
+    #expect(chimes == [.needsYou])
     store.alerts = []  // answered
     #expect(model.flash == nil)
 
@@ -40,8 +40,12 @@ import Testing
     for _ in 0..<40 where model.flash != nil { try await Task.sleep(for: .milliseconds(500)) }
     #expect(model.flash == nil)
 
-    #expect(chimes == 1)  // finishing is silent
+    #expect(chimes.dropFirst().allSatisfy { $0 == .done })
     model.fullNotch = true
-    store.alerts.insert(alert(.needsYou("input needed")), at: 0)
-    #expect(chimes == 2)  // full style never flashes but still sounds
+    chimes = []
+    store.alerts.insert(alert(.limitReset), at: 0)
+    #expect(chimes.isEmpty)
+    // full style never flashes but still sounds, and waiting outranks finishing
+    store.alerts.insert(contentsOf: [alert(.done), alert(.needsYou("input needed"))], at: 0)
+    #expect(chimes == [.needsYou])
 }
