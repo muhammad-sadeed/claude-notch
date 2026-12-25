@@ -116,10 +116,11 @@ func clawdSheet() throws {
     let sheet = VStack(spacing: 12) {
         ForEach(rows.indices, id: \.self) { row in
             HStack(spacing: 16) {
-                ForEach(0..<6) { frame in
-                    ClawdShape(pose: .at(rows[row].1 + frame * rows[row].2, rows[row].0))
-                        .fill(Theme.orange, style: FillStyle(eoFill: true))
-                        .frame(width: 80, height: 48)
+                ForEach(0..<8) { frame in
+                    // the right half wears the hat
+                    if let image = Clawd.bitmap(.at(rows[row].1 + frame % 4 * rows[row].2, rows[row].0), hat: frame > 3) {
+                        Image(decorative: image, scale: 1).interpolation(.none).resizable().frame(width: 80, height: 60)
+                    }
                 }
             }
         }
@@ -135,7 +136,10 @@ func clawdSheet() throws {
     let canvas = CGRect(origin: .zero, size: ClawdShape.grid)
     for mood in [Clawd.Mood.idle, .working, .needsYou, .done] {
         for tick in 0..<200 {
-            #expect(canvas.contains(ClawdShape(pose: .at(tick, mood)).path(in: canvas).boundingRect))
+            let shape = ClawdShape(pose: .at(tick, mood))
+            #expect(canvas.contains(shape.path(in: canvas).boundingRect))
+            #expect(canvas.contains(shape.hat(in: canvas).red.boundingRect))
+            #expect(canvas.contains(shape.hat(in: canvas).white.boundingRect))
         }
     }
 }

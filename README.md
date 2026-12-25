@@ -14,7 +14,7 @@ Works on Macs without a hardware notch too.
   apps, a click brings the app forward, not the exact tab.
 - **Hover** to see limits, sessions and alerts. **Right-click** to quit.
 - Clawd sits in the menu bar while the app runs. He acts out what your
-  sessions are doing. Click him to switch between
+  sessions are doing, and wears a Santa hat in December. Click him to switch between
   the pill and a full black notch (Clawd, a session
   count or in amber how many need you, and both limits), to turn either
   sound off, to start at login, or to quit.
