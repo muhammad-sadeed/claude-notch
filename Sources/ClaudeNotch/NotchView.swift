@@ -84,7 +84,8 @@ struct NotchView: View {
     private var pill: Bool { !open && !model.fullNotch && flash == nil }
     private var metrics: NotchMetrics { model.metrics }
 
-    private static let pillSize = CGSize(width: 84, height: 10)
+    // HeyClicky's pill: 60x8, 4 pt from the top, once the outline adds half a point on each side
+    private static let pillSize = CGSize(width: 59, height: 7)
 
     // a negative top radius rounds the corners outward, which makes the pill
     private var radii: (top: CGFloat, bottom: CGFloat) {
@@ -104,10 +105,10 @@ struct NotchView: View {
         return metrics.hasCamera ? 460 : 420
     }
 
-    /// Centres the pill in the menu bar, or hangs it just below a real camera.
+    /// Space above the pill, which hangs just below a real camera.
     private var gap: CGFloat {
         if !pill { return 0 }
-        return metrics.hasCamera ? metrics.height + 4 : (metrics.height - Self.pillSize.height) / 2
+        return (metrics.hasCamera ? metrics.height : 0) + 4.5
     }
 
     private var stripHeight: CGFloat {
