@@ -163,7 +163,11 @@ struct NotchView: View {
         .frame(width: width, height: pill ? Self.pillSize.height : nil)
         .background(.black.opacity(pill ? 0.35 : 1))
         .clipShape(shape)
-        .overlay { shape.stroke(.white.opacity(pill ? 0.45 : 0), lineWidth: 1) }
+        .overlay {
+            // stays lit until every waiting session is answered
+            shape.stroke(waiting > 0 ? Theme.warning : .white.opacity(0.45), lineWidth: waiting > 0 ? 1.5 : 1)
+                .opacity(pill ? 1 : 0)
+        }
         .contentShape(shape)
         .contextMenu { Button("Quit Claude Notch") { NSApp.terminate(nil) } }
         .overlay {
@@ -181,7 +185,7 @@ struct NotchView: View {
         .onGeometryChange(for: CGSize.self, of: \.size) { model.shapeSize = $0 }
         .animation(
             reduceMotion ? .easeOut(duration: 0.15) : open ? Theme.openSpring : Theme.closeSpring,
-            value: [open, model.fullNotch, flash != nil]
+            value: [open, model.fullNotch, flash != nil, waiting > 0]
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
@@ -214,10 +218,12 @@ struct NotchView: View {
             Color.clear.frame(width: metrics.notchWidth, height: 1)
             Group {
                 if let flash {
-                    if case .needsYou = flash.kind {
-                        Text("needs you").foregroundStyle(Theme.warning)
-                    } else {
-                        Text("done").foregroundStyle(Theme.orange)
+                    switch flash.kind {
+                    case .needsYou: Text("needs you").foregroundStyle(Theme.warning)
+                    case .done: Text("done").foregroundStyle(Theme.orange)
+                    case .limitHigh(let used):
+                        Text("\(used)% used").foregroundStyle(used >= 90 ? Theme.danger : Theme.warning)
+                    case .limitReset: Text("reset").foregroundStyle(Theme.orange)
                     }
                 } else if !open {
                     HStack(spacing: 8) {
@@ -241,9 +247,7 @@ struct NotchView: View {
 }
 
 private extension Limit {
-    /// The number on screen; colours follow it, not the raw value.
-    var shown: Int { Int(min(max(usedPercent, 0), 100).rounded()) }
-    var warning: Color? { shown >= 90 ? Theme.danger : shown >= 75 ? Theme.warning : nil }
+    var warning: Color? { [nil, Theme.warning, Theme.danger][level] }
 }
 
 /// Offers its child at most `height` but takes only what the child uses.
@@ -334,9 +338,18 @@ private struct OpenContent: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
         } else {
-            VStack(spacing: 8) {
-                ForEach(store.sessions) { SessionRow(session: $0, age: span(now.timeIntervalSince($0.startedAt))) }
+            VStack(spacing: 0) {
+                ForEach(store.sessions) { session in
+                    Button {
+                        Jump.to(session)
+                    } label: {
+                        SessionRow(session: session, age: span(now.timeIntervalSince(session.startedAt)))
+                    }
+                    .buttonStyle(RowStyle())
+                    .accessibilityHint("opens it in the terminal")
+                }
             }
+            .padding(.vertical, -4)
         }
     }
 
@@ -380,7 +393,12 @@ private struct OpenContent: View {
     }
 
     private func summary(_ alert: Alert) -> String {
-        if case .needsYou = alert.kind { "needs you" } else { "finished" }
+        switch alert.kind {
+        case .needsYou: "needs you"
+        case .done: "finished"
+        case .limitHigh(let used): "reached \(used)%"
+        case .limitReset: "reset"
+        }
     }
 
     private func span(_ seconds: TimeInterval) -> String {
@@ -431,6 +449,30 @@ private struct UsageColumn: View {
         .lineLimit(1)
         .accessibilityElement(children: .combine)
     }
+}
+
+/// Lights up under the pointer, reaching a little past the text on every side.
+private struct RowStyle: ButtonStyle {
+    private final class Hover: ObservableObject { @Published var on = false }
+
+    private struct Row: View {
+        let configuration: Configuration
+        @StateObject private var hover = Hover()
+
+        var body: some View {
+            configuration.label
+                .padding(.vertical, 4)
+                .background {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(configuration.isPressed ? Theme.hairline : hover.on ? Theme.rowHover : .clear)
+                        .padding(.horizontal, -8)
+                }
+                .contentShape(Rectangle())
+                .onHover { hover.on = $0 }
+        }
+    }
+
+    func makeBody(configuration: Configuration) -> some View { Row(configuration: configuration) }
 }
 
 private struct SessionRow: View {

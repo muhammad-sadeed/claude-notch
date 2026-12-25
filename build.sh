@@ -22,6 +22,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
     <key>CFBundleVersion</key><string>0.1</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
+    <key>NSAppleEventsUsageDescription</key><string>Switches to the Terminal tab of the session you click.</string>
 </dict>
 </plist>
 PLIST

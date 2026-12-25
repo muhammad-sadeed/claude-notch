@@ -102,9 +102,16 @@ struct Clawd: View {
         case idle, working, needsYou, done
 
         init(_ sessions: [Session], flash: Alert?) {
-            if flash?.kind == .done {
+            switch flash?.kind {
+            case .done, .limitReset:
                 self = .done
-            } else if sessions.contains(where: { if case .needsYou = $0.state { true } else { false } }) {
+                return
+            case .limitHigh:
+                self = .needsYou
+                return
+            case .needsYou, nil: break
+            }
+            if sessions.contains(where: { if case .needsYou = $0.state { true } else { false } }) {
                 self = .needsYou
             } else {
                 self = sessions.contains { $0.state == .working } ? .working : .idle

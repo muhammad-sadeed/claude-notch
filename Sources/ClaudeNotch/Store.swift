@@ -61,7 +61,9 @@ import Foundation
         let added = Self.newAlerts(old: loaded ? sessions : nil, new: new)
         loaded = true
         let waiting = Set(new.filter(\.needsYou).map(\.id))
-        var kept = alerts.filter { $0.kind == .done || waiting.contains($0.sessionID) }
+        var kept = alerts.filter {
+            if case .needsYou = $0.kind { waiting.contains($0.sessionID) } else { true }
+        }
         kept = Array((added + kept).prefix(20))
         if kept != alerts { alerts = kept }
         if new != sessions { sessions = new }
@@ -108,17 +110,21 @@ import Foundation
                 e.status == "waiting" || e.state == "blocked" ? .needsYou(e.waitingFor ?? "input needed")
                 : e.status == "busy" || e.state == "working" ? .working : .idle
             return Session(id: id, name: name, folder: folder, state: state,
-                           startedAt: Date(timeIntervalSince1970: (e.startedAt ?? 0) / 1000))
+                           startedAt: Date(timeIntervalSince1970: (e.startedAt ?? 0) / 1000),
+                           pid: e.pid.flatMap(Int32.init(exactly:)), job: e.id)
         }
         return sessions.sorted { ($0.rank, $1.startedAt) < ($1.rank, $0.startedAt) }
     }
 
     private struct Failure: Error { let text: String }
 
+    nonisolated static var claudePath: String? {
+        [NSHomeDirectory() + "/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
+            .first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
     private nonisolated static func runCLI() -> Result<[Session], Failure> {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let paths = ["\(home)/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
-        guard let path = paths.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else {
+        guard let path = claudePath else {
             return .failure(Failure(text: "can't find claude"))
         }
         let process = Process()
@@ -166,7 +172,33 @@ import Foundation
             }
         }
         let current = fileUsage.map { Self.expire($0, now: Date()) }
-        if current != usage { usage = current }
+        guard current != usage else { return }
+        let added = Self.limitAlerts(old: usage, new: current)
+        usage = current
+        guard !added.isEmpty else { return }
+        let replaced = Set(added.map(\.sessionID))
+        alerts = Array((added + alerts.filter { !replaced.contains($0.sessionID) }).prefix(20))
+    }
+
+    /// Warns at 75% and 90%, and says when a window that got that far has reset.
+    nonisolated static func limitAlerts(old: Usage?, new: Usage?, now: Date = Date()) -> [Alert] {
+        guard let old else { return [] }  // the first load is not news
+        func alert(_ name: String, _ old: Limit?, _ new: Limit?) -> Alert? {
+            let sameWindow = abs((old?.resetsAt ?? .distantPast).timeIntervalSince(new?.resetsAt ?? .distantPast)) <= 60
+            let before = old?.level ?? 0
+            let kind: Alert.Kind
+            if let new, new.level > (sameWindow ? before : 0) {
+                kind = .limitHigh(new.shown)
+            } else if before > 0, let end = old?.resetsAt, new == nil ? end <= now : !sameWindow {
+                kind = .limitReset
+            } else {
+                return nil
+            }
+            return Alert(sessionID: name, sessionName: name, kind: kind, date: now)
+        }
+        return [
+            alert("5-hour limit", old.fiveHour, new?.fiveHour), alert("weekly limit", old.sevenDay, new?.sevenDay),
+        ].compactMap { $0 }
     }
 
     private struct UsageFile: Decodable {

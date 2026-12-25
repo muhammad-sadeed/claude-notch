@@ -1,7 +1,8 @@
 import AppKit
 import Combine
+import ServiceManagement
 
-@main @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
+@main @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = Store()
     private let model = NotchModel()
     private var panel: NotchPanel?
@@ -10,6 +11,8 @@ import Combine
     private var moodWatch: AnyCancellable?
     private let pillItem = NSMenuItem(title: "Pill", action: #selector(pickStyle), keyEquivalent: "")
     private let fullItem = NSMenuItem(title: "Full Notch", action: #selector(pickStyle), keyEquivalent: "")
+
+    private let loginItem = NSMenuItem(title: "Start at Login", action: #selector(toggleLogin), keyEquivalent: "")
 
     static func main() {
         let app = NSApplication.shared
@@ -33,6 +36,10 @@ import Combine
             menu.addItem(style)
         }
         markStyle()
+        menu.addItem(.separator())
+        loginItem.target = self
+        menu.addItem(loginItem)
+        menu.delegate = self
         menu.addItem(.separator())
         menu.addItem(
             withTitle: "Quit Claude Notch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -70,6 +77,23 @@ import Combine
         model.fullNotch = sender === fullItem
         UserDefaults.standard.set(model.fullNotch, forKey: "fullNotch")
         markStyle()
+    }
+
+    // read each time: it can also be changed in System Settings
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+    }
+
+    @objc private func toggleLogin() {
+        let app = SMAppService.mainApp
+        if app.status == .requiresApproval { return SMAppService.openSystemSettingsLoginItems() }
+        do {
+            if app.status == .enabled { try app.unregister() } else { try app.register() }
+            if app.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+        } catch {
+            NSApp.activate()
+            NSAlert(error: error).runModal()
+        }
     }
 
     private func markStyle() {

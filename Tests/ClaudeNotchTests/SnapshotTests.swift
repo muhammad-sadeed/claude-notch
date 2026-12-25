@@ -84,6 +84,7 @@ func snapshots() throws {
     }
 
     try shoot("1-closed", sessions: working)
+    try shoot("1-closed-waiting", sessions: four)
     try shoot("2-full-idle", sessions: [session("landing page", "site", .idle, 5)], full: true)
     try shoot("2-full-working", sessions: working, usage: usage(14, 2), full: true)
     try shoot("2-full-needs-you", sessions: four, usage: usage(100, 100), full: true)
@@ -99,6 +100,7 @@ func snapshots() throws {
         usage: usage(95, 78), alerts: [alert(longName, .done, 2)] + recent, hovered: true, height: 540)
     try shoot("3-flash-needs-you", sessions: four, flash: recent[0])
     try shoot("3-flash-done", sessions: working, flash: alert("checkout page redesign", .done, 0))
+    try shoot("3-flash-limit", sessions: working, flash: alert("5-hour limit", .limitHigh(91), 0))
     try shoot("8-camera-flash", sessions: four, camera: true, flash: alert(longName, .needsYou("input needed"), 0))
     try shoot("8-camera-closed", sessions: four, camera: true)
     try shoot(

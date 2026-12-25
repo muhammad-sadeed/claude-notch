@@ -2,6 +2,7 @@ import SwiftUI
 
 enum Theme {
     static let hairline = Color(hex: 0x272A29)
+    static let rowHover = Color(hex: 0x171918)
     static let track = Color(hex: 0x272A29)
     static let text = Color(hex: 0xECEEED)
     static let secondary = Color(hex: 0xADB5B2)

@@ -20,6 +20,7 @@ private func session(_ id: String, _ state: Session.State) -> Session {
     #expect(s.map(\.state) == [.needsYou("input needed"), .needsYou("permission prompt"), .working, .working, .idle])
     #expect(s[3].name == "app")
     #expect(s[1].name == "named")
+    #expect(s.map(\.job) == [nil, nil, nil, "short", nil])
     #expect(Store.decodeSessions(Data("oops".utf8)) == nil)
 }
 
@@ -93,4 +94,27 @@ private func session(_ id: String, _ state: Session.State) -> Session {
     try save(limits((7, 100)))
     #expect(try percents() == [7, nil])
     #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path) == ["usage.json"])
+}
+
+@Test func limitsWarnOncePerStepAndWhenTheyReset() {
+    let now = Date()
+    func usage(_ percent: Double?, resets: TimeInterval = 600) -> Usage {
+        Usage(fiveHour: percent.map { Limit(usedPercent: $0, resetsAt: now + resets) }, sevenDay: nil, updatedAt: now)
+    }
+    func kinds(_ old: Usage?, _ new: Usage) -> [Alert.Kind] {
+        Store.limitAlerts(old: old, new: new, now: now).map(\.kind)
+    }
+    #expect(kinds(nil, usage(95)) == [])  // first load
+    #expect(kinds(usage(70), usage(74)) == [])
+    #expect(kinds(usage(74), usage(75)) == [.limitHigh(75)])
+    #expect(kinds(usage(75), usage(80)) == [])
+    #expect(kinds(usage(80), usage(91)) == [.limitHigh(91)])
+    #expect(kinds(usage(91, resets: -1), usage(nil)) == [.limitReset])
+    #expect(kinds(usage(91), usage(2, resets: 18000)) == [.limitReset])
+    #expect(kinds(usage(40, resets: -1), usage(nil)) == [])  // a quiet window resetting is not news
+}
+
+@Test func findsOwnParentProcess() {
+    #expect(Jump.process(getpid())?.parent == getppid())
+    #expect(Jump.quoted("it's") == #"'it'\''s'"#)
 }
