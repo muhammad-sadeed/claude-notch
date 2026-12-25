@@ -38,6 +38,12 @@ private func session(_ id: String, _ state: Session.State) -> Session {
 
     store.apply([session("b", .working)])
     #expect(store.alerts.map(\.kind) == [.done])
+
+    store.apply([session("b", .needsYou("z"))])
+    store.apply([session("b", .idle)])  // answered and finished between two polls
+    #expect(store.alerts.map(\.kind) == [.done, .done])
+    store.apply([session("b", .idle), session("new", .idle)])
+    #expect(store.alerts.count == 2)
 }
 
 @Test func expiredWindowsBecomeNil() throws {

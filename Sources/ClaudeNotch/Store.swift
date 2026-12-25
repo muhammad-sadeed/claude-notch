@@ -78,7 +78,8 @@ import Foundation
             let kind: Alert.Kind
             switch session.state {
             case .needsYou(let reason) where previous?.needsYou != true: kind = .needsYou(reason)
-            case .idle where previous?.state == .working: kind = .done
+            // straight from needsYou too: it can be answered and finish between two polls
+            case .idle where previous != nil && previous?.state != .idle: kind = .done
             default: return nil
             }
             return Alert(sessionID: session.id, sessionName: session.name, kind: kind, date: now)
