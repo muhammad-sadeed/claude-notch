@@ -8,11 +8,14 @@ import Testing
     }
     let store = Store()
     let model = NotchModel()
+    var chimes = 0
+    model.chime = { chimes += 1 }
     model.follow(store)
 
     let waiting = alert(.needsYou("permission prompt"))
     store.alerts = [waiting]
     #expect(model.flash == waiting)
+    #expect(chimes == 1)
     store.alerts = []  // answered
     #expect(model.flash == nil)
 
@@ -36,4 +39,9 @@ import Testing
     // the render tests share the main thread, so allow for delays
     for _ in 0..<40 where model.flash != nil { try await Task.sleep(for: .milliseconds(500)) }
     #expect(model.flash == nil)
+
+    #expect(chimes == 1)  // finishing is silent
+    model.fullNotch = true
+    store.alerts.insert(alert(.needsYou("input needed")), at: 0)
+    #expect(chimes == 2)  // full style never flashes but still sounds
 }

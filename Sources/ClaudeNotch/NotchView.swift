@@ -19,6 +19,9 @@ struct NotchMetrics: Equatable {
     /// Visible shape plus the gap above it, for click-through and hover testing.
     @Published var shapeSize = CGSize.zero
 
+    /// Called when a session starts waiting, in either style and even while open.
+    var chime: () -> Void = {}
+
     private var closeTask: Task<Void, Never>?
     private var flashTask: Task<Void, Never>?
     private var seen: Set<UUID> = []
@@ -29,7 +32,9 @@ struct NotchMetrics: Equatable {
     }
 
     private func received(_ alerts: [Alert]) {
-        let fresh = alerts.first { !seen.contains($0.id) }
+        let new = alerts.filter { !seen.contains($0.id) }
+        let fresh = new.first
+        if new.contains(where: { if case .needsYou = $0.kind { true } else { false } }) { chime() }
         seen.formUnion(alerts.map(\.id))
         // answered or dismissed before the flash ended
         if let flash, !alerts.contains(flash) { self.flash = nil }

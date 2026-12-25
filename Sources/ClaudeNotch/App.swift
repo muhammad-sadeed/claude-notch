@@ -12,6 +12,8 @@ import ServiceManagement
     private let pillItem = NSMenuItem(title: "Pill", action: #selector(pickStyle), keyEquivalent: "")
     private let fullItem = NSMenuItem(title: "Full Notch", action: #selector(pickStyle), keyEquivalent: "")
 
+    private let soundItem = NSMenuItem(
+        title: "Sound When Claude Needs You", action: #selector(toggleSound), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Start at Login", action: #selector(toggleLogin), keyEquivalent: "")
 
     static func main() {
@@ -23,6 +25,8 @@ import ServiceManagement
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        UserDefaults.standard.register(defaults: ["sound": true])
+        model.chime = { [weak self] in self?.playChime() }
         model.fullNotch = UserDefaults.standard.bool(forKey: "fullNotch")
         model.follow(store)
         panel = NotchPanel(store: store, model: model)
@@ -37,6 +41,8 @@ import ServiceManagement
         }
         markStyle()
         menu.addItem(.separator())
+        soundItem.target = self
+        menu.addItem(soundItem)
         loginItem.target = self
         menu.addItem(loginItem)
         menu.delegate = self
@@ -81,7 +87,20 @@ import ServiceManagement
 
     // read each time: it can also be changed in System Settings
     func menuNeedsUpdate(_ menu: NSMenu) {
+        soundItem.state = UserDefaults.standard.bool(forKey: "sound") ? .on : .off
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+    }
+
+    @objc private func toggleSound() {
+        UserDefaults.standard.set(!UserDefaults.standard.bool(forKey: "sound"), forKey: "sound")
+        playChime()  // a preview when turned on, silent when turned off
+    }
+
+    private func playChime() {
+        guard UserDefaults.standard.bool(forKey: "sound"), let sound = NSSound(named: "Glass") else { return }
+        sound.volume = 0.4
+        sound.stop()  // play() does nothing while the last one still rings
+        sound.play()
     }
 
     @objc private func toggleLogin() {
