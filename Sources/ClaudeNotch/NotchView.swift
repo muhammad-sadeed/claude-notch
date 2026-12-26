@@ -370,11 +370,25 @@ private struct OpenContent: View {
 
     private func alerts(now: Date) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("recent")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(Theme.muted)
-                .padding(.bottom, 4)
-                .accessibilityAddTraits(.isHeader)
+            HStack {
+                Text("recent").accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button {
+                    store.alerts = []
+                } label: {
+                    Text("clear")
+                        .padding(.horizontal, 8)
+                        .frame(height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                // text, not hit box, lines up with the right edge
+                .padding(.trailing, -8)
+                .accessibilityLabel("clear all alerts")
+            }
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(Theme.muted)
+            .padding(.top, -6)  // the taller hit box should not push the heading down
             ForEach(store.alerts) { alert in
                 let age = now.timeIntervalSince(alert.date)
                 HStack(spacing: 8) {
